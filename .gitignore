@@ -1,0 +1,19 @@
+# Dependencies & builds
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Android build outputs (rebuilt via Gradle or GitHub Actions)
+*.apk
+*.aab
+client/android/local.properties
+client/android/.gradle/
+client/android/build/
+client/android/app/build/
+
+# Environment & OS files
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db

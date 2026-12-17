@@ -1,12 +1,21 @@
 import { useMemo, useState } from 'react';
-import { Check, Plus, Sparkles } from 'lucide-react';
-import type {
-  DietaryTag,
-  IngredientCatalogItem,
-  UserPreferences,
+import { Check, Languages, Plus, Sparkles } from 'lucide-react';
+import {
+  getAllIngredientAliases,
+  getCategoryLabel,
+  getDietaryTagLabel,
+  getIngredientName,
+  t,
+  type AppLanguage,
+  type DietaryTag,
+  type IngredientCatalogItem,
+  type IngredientCategory,
+  type UserPreferences,
 } from '@shared/index.ts';
+import { LanguageSwitcher } from '../components/LanguageSwitcher.tsx';
 
 interface PantryViewProps {
+  language: AppLanguage;
   catalog: IngredientCatalogItem[];
   pantryIds: string[];
   preferences: UserPreferences;
@@ -25,6 +34,7 @@ const DIETARY_TAGS: DietaryTag[] = [
 ];
 
 export function PantryView({
+  language,
   catalog,
   pantryIds,
   preferences,
@@ -37,30 +47,57 @@ export function PantryView({
 
   const grouped = useMemo(() => {
     const q = filter.trim().toLowerCase();
-    const map = new Map<string, IngredientCatalogItem[]>();
+    const map = new Map<IngredientCategory, IngredientCatalogItem[]>();
     for (const item of catalog) {
-      if (q && !item.name.toLowerCase().includes(q)) continue;
+      if (q) {
+        const localizedName = getIngredientName(item, language).toLowerCase();
+        const hit =
+          localizedName.includes(q) ||
+          getAllIngredientAliases(item).some((a) => a.toLowerCase().includes(q));
+        if (!hit) continue;
+      }
       const list = map.get(item.category) ?? [];
       list.push(item);
       map.set(item.category, list);
     }
     return Array.from(map.entries());
-  }, [catalog, filter]);
+  }, [catalog, filter, language]);
 
   return (
     <div className="space-y-6">
+      {/* Language & Voice Translation Card */}
+      <section className="rounded-3xl bg-white p-5 border border-stone-200/80 shadow-2xs space-y-3.5">
+        <div className="flex items-start gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-orange-100 text-orange-600">
+            <Languages className="h-4 w-4" />
+          </div>
+          <div>
+            <h2 className="text-base font-extrabold text-stone-900">
+              {t(language, 'languageSectionTitle')}
+            </h2>
+            <p className="text-xs text-stone-500">
+              {t(language, 'languageSectionDesc')}
+            </p>
+          </div>
+        </div>
+        <LanguageSwitcher
+          language={language}
+          onChange={(nextLang) => onUpdatePreferences({ language: nextLang })}
+        />
+      </section>
+
       {/* Future-Ready Preferences Card */}
       <section className="rounded-3xl bg-white p-5 border border-stone-200/80 shadow-2xs space-y-4">
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-orange-600" />
-          <h2 className="text-base font-extrabold text-stone-900">Kitchen Preferences &amp; Motion</h2>
+          <h2 className="text-base font-extrabold text-stone-900">{t(language, 'preferencesTitle')}</h2>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <label className="flex items-center justify-between rounded-2xl bg-stone-50 p-3.5 cursor-pointer">
-            <div>
-              <div className="font-bold text-stone-800">Always assume basic staples</div>
-              <div className="text-stone-500">Salt, black pepper, cooking oil</div>
+            <div className="pr-2">
+              <div className="font-bold text-stone-800">{t(language, 'assumeStaplesTitle')}</div>
+              <div className="text-stone-500">{t(language, 'assumeStaplesDesc')}</div>
             </div>
             <input
               type="checkbox"
@@ -71,9 +108,9 @@ export function PantryView({
           </label>
 
           <label className="flex items-center justify-between rounded-2xl bg-stone-50 p-3.5 cursor-pointer">
-            <div>
-              <div className="font-bold text-stone-800">Reduced Motion Mode</div>
-              <div className="text-stone-500">Minimize spring animations for ultra battery savings</div>
+            <div className="pr-2">
+              <div className="font-bold text-stone-800">{t(language, 'reducedMotionTitle')}</div>
+              <div className="text-stone-500">{t(language, 'reducedMotionDesc')}</div>
             </div>
             <input
               type="checkbox"
@@ -84,10 +121,23 @@ export function PantryView({
               className="h-4 w-4 accent-orange-600"
             />
           </label>
+
+          <label className="flex items-center justify-between rounded-2xl bg-stone-50 p-3.5 cursor-pointer">
+            <div className="pr-2">
+              <div className="font-bold text-stone-800">{t(language, 'voiceAssistantTitle')}</div>
+              <div className="text-stone-500">{t(language, 'voiceAssistantDesc')}</div>
+            </div>
+            <input
+              type="checkbox"
+              checked={preferences.voiceEnabled}
+              onChange={(e) => onUpdatePreferences({ voiceEnabled: e.target.checked })}
+              className="h-4 w-4 accent-orange-600"
+            />
+          </label>
         </div>
 
         <div>
-          <div className="text-xs font-bold text-stone-700 mb-2">Default Dietary Filters</div>
+          <div className="text-xs font-bold text-stone-700 mb-2">{t(language, 'defaultDietaryFilters')}</div>
           <div className="flex flex-wrap gap-1.5">
             {DIETARY_TAGS.map((tag) => {
               const active = preferences.dietary.includes(tag);
@@ -96,13 +146,13 @@ export function PantryView({
                   key={tag}
                   type="button"
                   onClick={() => onToggleDietary(tag)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold capitalize transition-colors ${
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                     active
                       ? 'bg-emerald-600 text-white'
                       : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
                   }`}
                 >
-                  {tag.replace('-', ' ')}
+                  {getDietaryTagLabel(language, tag)}
                 </button>
               );
             })}
@@ -114,13 +164,13 @@ export function PantryView({
       <section className="rounded-3xl bg-white p-5 border border-stone-200/80 shadow-2xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-extrabold text-stone-900">
-            Full Pantry Inventory ({pantryIds.length} stocked)
+            {t(language, 'fullPantryInventory', { count: pantryIds.length })}
           </h2>
           <input
             type="text"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            placeholder="Filter ingredients..."
+            placeholder={t(language, 'filterIngredientsPlaceholder')}
             className="rounded-full bg-stone-100 px-3.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-orange-500"
           />
         </div>
@@ -129,7 +179,7 @@ export function PantryView({
           {grouped.map(([category, items]) => (
             <div key={category} className="space-y-2">
               <h3 className="text-xs font-bold uppercase tracking-wider text-stone-400">
-                {category}
+                {getCategoryLabel(language, category)}
               </h3>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
                 {items.map((item) => {
@@ -145,7 +195,7 @@ export function PantryView({
                           : 'bg-stone-50 text-stone-700 hover:bg-stone-100 border border-stone-200/70'
                       }`}
                     >
-                      <span className="truncate pr-1">{item.name}</span>
+                      <span className="truncate pr-1">{getIngredientName(item, language)}</span>
                       {inStock ? (
                         <Check className="h-3.5 w-3.5 shrink-0" />
                       ) : (

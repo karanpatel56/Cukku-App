@@ -113,7 +113,10 @@ export interface MatchResult {
   dailyScore: number;
 }
 
+export type AppLanguage = 'en' | 'hinglish' | 'hi' | 'gu' | 'mr';
+
 export interface UserPreferences {
+  language: AppLanguage;
   dietary: DietaryTag[];
   excludedIngredients: string[];
   dailyCalorieTarget: number;
@@ -158,14 +161,22 @@ export interface CalendarEvent {
 
 export type VoiceAction =
   | { type: 'SET_PANTRY_FROM_SPEECH'; ingredientIds: string[]; unrecognized: string[] }
-  | { type: 'PICK_MEAL'; mealType?: MealType; maxMinutes?: number }
+  | { type: 'PICK_MEAL'; mealType?: MealType; maxMinutes?: number; dietaryClass?: DietaryClass }
   | { type: 'ANALYZE_NUTRITION'; recipeId?: string; servings?: number }
   | { type: 'COOK_COMMAND'; command: 'next' | 'prev' | 'repeat' | 'timer'; timerSeconds?: number }
   | { type: 'NAVIGATE'; tab: 'cook' | 'explore' | 'calendar' | 'nutrition' | 'pantry' | 'shopping' }
+  | { type: 'SET_LANGUAGE'; language: AppLanguage }
+  | { type: 'TRANSLATE'; sourceText: string; translatedText: string; targetLanguage: AppLanguage }
+  | { type: 'GUIDE'; topic: 'onboarding' | 'pantry' | 'cook' | 'nutrition' | 'calendar' | 'substitute' }
   | { type: 'UNKNOWN' };
 
 export interface VoiceResponse {
   spokenText: string;
   action: VoiceAction;
   suggestedRecipes?: MatchResult[];
+  language?: AppLanguage;
+  spokenLang?: string;
+  translatedText?: string;
+  targetLanguage?: AppLanguage;
+  suggestions?: string[];
 }

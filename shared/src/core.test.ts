@@ -2,11 +2,17 @@ import { describe, expect, test } from 'bun:test';
 import {
   INGREDIENT_CATALOG,
   SEED_RECIPES,
+  SUPPORTED_LANGUAGES,
+  UI_TRANSLATIONS,
   IngredientIndex,
+  getIngredientName,
+  getLocalizedRecipe,
   getRecipeDietaryClass,
   analyzeRecipeNutrition,
   scaleAmount,
   runOfflineVoiceAgent,
+  t,
+  type AppLanguage,
 } from './index.ts';
 
 describe('Cukku Core Engines', () => {
@@ -86,5 +92,106 @@ describe('Cukku Core Engines', () => {
     const birthdayDishes = index.match({ availableIds: [], occasion: 'birthday' });
     expect(birthdayDishes.some((m) => m.recipe.id === 'royal-paneer-makhani')).toBe(true);
     expect(birthdayDishes.some((m) => m.recipe.id === 'herb-garlic-roast-chicken')).toBe(true);
+  });
+
+  test('provides complete translations across all 5 languages (EN, Hinglish, HI, GU, MR)', () => {
+    const langs: AppLanguage[] = ['en', 'hinglish', 'hi', 'gu', 'mr'];
+    expect(SUPPORTED_LANGUAGES.map((l) => l.id)).toEqual(langs);
+
+    for (const lang of langs) {
+      expect(t(lang, 'navCook').length).toBeGreaterThan(0);
+      expect(Object.keys(UI_TRANSLATIONS[lang]).length).toBe(Object.keys(UI_TRANSLATIONS.en).length);
+
+      for (const item of INGREDIENT_CATALOG) {
+        expect(getIngredientName(item, lang).length).toBeGreaterThan(0);
+      }
+
+      for (const recipe of SEED_RECIPES) {
+        const loc = getLocalizedRecipe(recipe, lang);
+        expect(loc.title.length).toBeGreaterThan(0);
+        expect(loc.description.length).toBeGreaterThan(0);
+        expect(loc.steps.length).toBe(recipe.steps.length);
+      }
+    }
+  });
+
+  test('AI agent supports multilingual ingredients, customer guide, language switch, and voice translation', () => {
+    // Hindi ingredient extraction
+    const hiRes = runOfflineVoiceAgent('मेरे पास अंडे, प्याज और टमाटर हैं', {
+      index,
+      recipes: SEED_RECIPES,
+      catalog: INGREDIENT_CATALOG,
+      pantryIds: [],
+      language: 'hi',
+    });
+    expect(hiRes.action.type).toBe('SET_PANTRY_FROM_SPEECH');
+    expect(hiRes.spokenLang).toBe('hi-IN');
+    if (hiRes.action.type === 'SET_PANTRY_FROM_SPEECH') {
+      expect(hiRes.action.ingredientIds).toContain('egg');
+      expect(hiRes.action.ingredientIds).toContain('onion');
+      expect(hiRes.action.ingredientIds).toContain('tomato');
+    }
+
+    // Gujarati ingredient extraction
+    const guRes = runOfflineVoiceAgent('મારી પાસે પનીર અને પાલક છે', {
+      index,
+      recipes: SEED_RECIPES,
+      catalog: INGREDIENT_CATALOG,
+      pantryIds: [],
+      language: 'gu',
+    });
+    expect(guRes.action.type).toBe('SET_PANTRY_FROM_SPEECH');
+    expect(guRes.spokenLang).toBe('gu-IN');
+    if (guRes.action.type === 'SET_PANTRY_FROM_SPEECH') {
+      expect(guRes.action.ingredientIds).toContain('paneer');
+      expect(guRes.action.ingredientIds).toContain('spinach');
+    }
+
+    // Voice language switch
+    const switchRes = runOfflineVoiceAgent('Switch to Marathi', {
+      index,
+      recipes: SEED_RECIPES,
+      catalog: INGREDIENT_CATALOG,
+      pantryIds: [],
+      language: 'en',
+    });
+    expect(switchRes.action).toEqual({ type: 'SET_LANGUAGE', language: 'mr' });
+    expect(switchRes.spokenLang).toBe('mr-IN');
+
+    // Customer AI Guide & Substitution help
+    const guideRes = runOfflineVoiceAgent('Cukku kaise use karein?', {
+      index,
+      recipes: SEED_RECIPES,
+      catalog: INGREDIENT_CATALOG,
+      pantryIds: [],
+      language: 'hinglish',
+    });
+    expect(guideRes.action).toEqual({ type: 'GUIDE', topic: 'onboarding' });
+    expect(guideRes.suggestions?.length).toBeGreaterThan(0);
+
+    const subRes = runOfflineVoiceAgent('Substitute for butter', {
+      index,
+      recipes: SEED_RECIPES,
+      catalog: INGREDIENT_CATALOG,
+      pantryIds: [],
+      language: 'mr',
+    });
+    expect(subRes.action).toEqual({ type: 'GUIDE', topic: 'substitute' });
+    expect(subRes.spokenLang).toBe('mr-IN');
+
+    // Live Voice Translation mode
+    const translateRes = runOfflineVoiceAgent('I have eggs and tomato', {
+      index,
+      recipes: SEED_RECIPES,
+      catalog: INGREDIENT_CATALOG,
+      pantryIds: [],
+      language: 'en',
+      mode: 'translate',
+      translateTargetLanguage: 'gu',
+    });
+    expect(translateRes.action.type).toBe('TRANSLATE');
+    expect(translateRes.targetLanguage).toBe('gu');
+    expect(translateRes.spokenLang).toBe('gu-IN');
+    expect(translateRes.spokenText).toContain('ઈંડા');
   });
 });

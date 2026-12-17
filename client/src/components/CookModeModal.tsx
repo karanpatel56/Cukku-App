@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Languages,
   Pause,
   Play,
   RotateCcw,
@@ -13,11 +14,19 @@ import {
 } from 'lucide-react';
 import {
   analyzeRecipeNutrition,
+  getIngredientName,
+  getLanguageOption,
+  getLocalizedRecipe,
+  SUPPORTED_LANGUAGES,
+  t,
+  type AppLanguage,
   type IngredientCatalogItem,
   type Recipe,
 } from '@shared/index.ts';
+import { speakWithLanguage } from '../utils/speech.ts';
 
 interface CookModeModalProps {
+  language: AppLanguage;
   recipe: Recipe;
   servings: number;
   portionMultiplier: number;
@@ -48,6 +57,7 @@ function playBeep() {
 }
 
 export function CookModeModal({
+  language,
   recipe,
   servings,
   portionMultiplier,
@@ -58,12 +68,20 @@ export function CookModeModal({
   onFinishAndLog,
 }: CookModeModalProps) {
   const [stepIdx, setStepIdx] = useState(0);
+  const [voiceLang, setVoiceLang] = useState<AppLanguage>(language);
   const [secondsLeft, setSecondsLeft] = useState<number>(recipe.steps[0]?.timerSeconds ?? 0);
   const [timerRunning, setTimerRunning] = useState(false);
   const [servingsEaten, setServingsEaten] = useState(1);
 
-  const step = recipe.steps[stepIdx];
-  const progressPct = Math.round(((stepIdx + 1) / recipe.steps.length) * 100);
+  useEffect(() => {
+    setVoiceLang(language);
+  }, [language]);
+
+  const localized = useMemo(() => getLocalizedRecipe(recipe, language), [recipe, language]);
+  const voiceLocalized = useMemo(() => getLocalizedRecipe(recipe, voiceLang), [recipe, voiceLang]);
+  const step = localized.steps[stepIdx];
+  const voiceStep = voiceLocalized.steps[stepIdx];
+  const progressPct = Math.round(((stepIdx + 1) / localized.steps.length) * 100);
 
   const analysis = useMemo(
     () =>
@@ -99,16 +117,6 @@ export function CookModeModal({
     return () => window.clearInterval(id);
   }, [timerRunning, secondsLeft]);
 
-  const speakStep = (text: string) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    try {
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
-    } catch {
-      // Ignore TTS failures
-    }
-  };
-
   // Handle voice commands forwarded from Cukku Voice
   useEffect(() => {
     if (!externalCommand) return;
@@ -117,12 +125,12 @@ export function CookModeModal({
     } else if (externalCommand.command === 'prev') {
       setStepIdx((i) => Math.max(0, i - 1));
     } else if (externalCommand.command === 'repeat') {
-      speakStep(recipe.steps[stepIdx]?.instruction ?? '');
+      speakWithLanguage(voiceLocalized.steps[stepIdx]?.instruction ?? '', voiceLang);
     } else if (externalCommand.command === 'timer' && externalCommand.timerSeconds) {
       setSecondsLeft(externalCommand.timerSeconds);
       setTimerRunning(true);
     }
-  }, [externalCommand, recipe.steps, stepIdx]);
+  }, [externalCommand, recipe.steps.length, voiceLocalized.steps, stepIdx, voiceLang]);
 
   const mins = Math.floor(secondsLeft / 60);
   const secs = secondsLeft % 60;
@@ -132,26 +140,46 @@ export function CookModeModal({
     <m.div
       role="dialog"
       aria-modal="true"
-      aria-label={`Cook Mode: ${recipe.title}`}
+      aria-label={`Cook Mode: ${localized.title}`}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       className="fixed inset-0 z-50 flex flex-col bg-stone-950 text-white"
     >
       {/* Top Bar */}
-      <div className="flex items-center justify-between px-4 py-4 border-b border-stone-800">
-        <div>
+      <div className="flex items-center justify-between px-4 py-4 border-b border-stone-800 gap-2">
+        <div className="min-w-0">
           <span className="text-[11px] font-bold uppercase tracking-widest text-orange-400">
-            Cook Mode • Step {stepIdx + 1} of {recipe.steps.length}
+            {t(language, 'cookModeStep', { current: stepIdx + 1, total: localized.steps.length })}
           </span>
-          <h2 className="text-base sm:text-lg font-bold truncate max-w-[240px] sm:max-w-md">
-            {recipe.title}
+          <h2 className="text-base sm:text-lg font-bold truncate max-w-[200px] sm:max-w-md">
+            {localized.title}
           </h2>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
+          <label className="flex items-center gap-1 rounded-full bg-stone-800 px-2.5 py-2 text-xs font-semibold text-stone-200">
+            <Languages className="h-3.5 w-3.5 text-orange-400" />
+            <select
+              aria-label="Cook mode voice language"
+              value={voiceLang}
+              onChange={(e) => {
+                const next = e.target.value as AppLanguage;
+                setVoiceLang(next);
+                const translated = getLocalizedRecipe(recipe, next).steps[stepIdx]?.instruction ?? '';
+                if (translated) speakWithLanguage(translated, next);
+              }}
+              className="bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer"
+            >
+              {SUPPORTED_LANGUAGES.map((l) => (
+                <option key={l.id} value={l.id} className="bg-stone-900 text-white">
+                  {l.nativeName}
+                </option>
+              ))}
+            </select>
+          </label>
           <button
             type="button"
-            onClick={() => speakStep(step.instruction)}
+            onClick={() => speakWithLanguage(voiceStep.instruction, voiceLang)}
             className="flex h-10 w-10 items-center justify-center rounded-full bg-stone-800 hover:bg-stone-700"
             aria-label="Read step aloud"
           >
@@ -190,12 +218,31 @@ export function CookModeModal({
             className="space-y-6"
           >
             <div className="inline-flex items-center gap-2 rounded-full bg-orange-500/15 border border-orange-500/30 px-3.5 py-1 text-xs font-bold text-orange-300">
-              Step {step.order}
+              {t(language, 'stepBadge', { order: step.order })}
             </div>
 
             <p className="text-2xl sm:text-3xl font-semibold leading-snug text-stone-50">
               {step.instruction}
             </p>
+
+            {voiceLang !== language && (
+              <div className="rounded-2xl bg-stone-900 border border-stone-700 px-4 py-3 text-sm text-orange-200 flex items-start justify-between gap-3">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-orange-400 block mb-0.5">
+                    {getLanguageOption(voiceLang).nativeName}
+                  </span>
+                  <p className="leading-relaxed">{voiceStep.instruction}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => speakWithLanguage(voiceStep.instruction, voiceLang)}
+                  className="shrink-0 rounded-full bg-orange-600/20 p-2 text-orange-300 hover:bg-orange-600/30"
+                  aria-label="Speak translated step"
+                >
+                  <Volume2 className="h-4 w-4" />
+                </button>
+              </div>
+            )}
 
             {step.ingredientIds && step.ingredientIds.length > 0 && (
               <div className="flex flex-wrap gap-2">
@@ -204,7 +251,7 @@ export function CookModeModal({
                     key={id}
                     className="rounded-full bg-stone-800 px-3 py-1 text-xs font-medium text-stone-300"
                   >
-                    {catalogMap.get(id)?.name ?? id}
+                    {getIngredientName(id, language, catalogMap.get(id)?.name ?? id)}
                   </span>
                 ))}
               </div>
@@ -220,7 +267,7 @@ export function CookModeModal({
                 <Timer className="h-6 w-6" />
               </div>
               <div>
-                <div className="text-xs text-stone-400">Step Timer</div>
+                <div className="text-xs text-stone-400">{t(language, 'stepTimer')}</div>
                 <div className="text-3xl font-mono font-bold tracking-wider text-white">
                   {formattedTime}
                 </div>
@@ -234,7 +281,7 @@ export function CookModeModal({
                 className="flex h-11 px-4 items-center gap-1.5 rounded-2xl bg-orange-600 font-bold text-sm hover:bg-orange-700"
               >
                 {timerRunning ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-                {timerRunning ? 'Pause' : 'Start'}
+                {timerRunning ? t(language, 'pauseBtn') : t(language, 'startBtn')}
               </button>
               <button
                 type="button"
@@ -256,7 +303,7 @@ export function CookModeModal({
       <div className="p-4 sm:p-6 border-t border-stone-800 bg-stone-950 pb-safe max-w-2xl mx-auto w-full space-y-3">
         {stepIdx === recipe.steps.length - 1 && (
           <div className="flex items-center justify-between rounded-2xl bg-stone-900 px-4 py-2.5 text-xs">
-            <span className="text-stone-300">Log portions eaten today:</span>
+            <span className="text-stone-300">{t(language, 'logPortionsToday')}</span>
             <div className="flex items-center gap-2">
               {[0.5, 1, 1.5, 2].map((val) => (
                 <button
@@ -281,7 +328,7 @@ export function CookModeModal({
             onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
             className="flex items-center justify-center gap-1 rounded-2xl bg-stone-800 px-5 py-3.5 text-sm font-bold disabled:opacity-40 hover:bg-stone-700"
           >
-            <ChevronLeft className="h-4 w-4" /> Prev
+            <ChevronLeft className="h-4 w-4" /> {t(language, 'prevBtn')}
           </button>
 
           {stepIdx < recipe.steps.length - 1 ? (
@@ -290,7 +337,7 @@ export function CookModeModal({
               onClick={() => setStepIdx((i) => Math.min(recipe.steps.length - 1, i + 1))}
               className="flex-1 flex items-center justify-center gap-1.5 rounded-2xl bg-orange-600 py-3.5 text-sm font-bold hover:bg-orange-700"
             >
-              Next Step <ChevronRight className="h-4 w-4" />
+              {t(language, 'nextStepBtn')} <ChevronRight className="h-4 w-4" />
             </button>
           ) : (
             <button
@@ -307,7 +354,9 @@ export function CookModeModal({
               className="flex-1 flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3.5 text-sm font-bold hover:bg-emerald-700"
             >
               <CheckCircle2 className="h-4 w-4" />
-              Finish &amp; Log {Math.round(analysis.perServing.calories * servingsEaten)} kcal
+              {t(language, 'finishAndLog', {
+                cal: Math.round(analysis.perServing.calories * servingsEaten),
+              })}
             </button>
           )}
         </div>

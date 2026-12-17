@@ -1,4 +1,4 @@
-import { Suspense, lazy, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
 import {
   Activity,
@@ -10,14 +10,16 @@ import {
   ShoppingBag,
   Sparkles,
 } from 'lucide-react';
-import type {
-  DietaryClass,
-  DietaryTag,
-  MatchResult,
-  MealType,
-  OccasionTag,
-  Recipe,
-  VoiceAction,
+import {
+  t,
+  type DietaryClass,
+  type DietaryTag,
+  type MatchResult,
+  type MealType,
+  type OccasionTag,
+  type Recipe,
+  type UiTranslationKey,
+  type VoiceAction,
 } from '@shared/index.ts';
 import { useCukkuStore } from './storage/useCukkuStore.ts';
 import { MotionShell } from './components/MotionPrimitives.tsx';
@@ -25,6 +27,7 @@ import { RecipeDetailSheet } from './components/RecipeDetailSheet.tsx';
 import { CookModeModal } from './components/CookModeModal.tsx';
 import { AddRecipeModal } from './components/AddRecipeModal.tsx';
 import { VoiceAgentOrb } from './components/VoiceAgentOrb.tsx';
+import { LanguageSwitcher } from './components/LanguageSwitcher.tsx';
 import { CookTodayView } from './features/CookTodayView.tsx';
 
 // Lazy-loaded secondary tabs keep startup bundle ultra-lightweight on Android
@@ -46,17 +49,24 @@ const ShoppingListView = lazy(() =>
 
 type TabId = 'cook' | 'explore' | 'calendar' | 'nutrition' | 'pantry' | 'shopping';
 
-const NAV_ITEMS: Array<{ id: TabId; label: string; icon: typeof ChefHat }> = [
-  { id: 'cook', label: 'Cook Today', icon: Sparkles },
-  { id: 'explore', label: 'Recipes', icon: BookOpen },
-  { id: 'calendar', label: 'Calendar', icon: Calendar },
-  { id: 'nutrition', label: 'Nutrition', icon: Activity },
-  { id: 'pantry', label: 'Pantry', icon: Refrigerator },
-  { id: 'shopping', label: 'Shopping', icon: ShoppingBag },
+const NAV_ITEMS: Array<{ id: TabId; labelKey: UiTranslationKey; icon: typeof ChefHat }> = [
+  { id: 'cook', labelKey: 'navCook', icon: Sparkles },
+  { id: 'explore', labelKey: 'navExplore', icon: BookOpen },
+  { id: 'calendar', labelKey: 'navCalendar', icon: Calendar },
+  { id: 'nutrition', labelKey: 'navNutrition', icon: Activity },
+  { id: 'pantry', labelKey: 'navPantry', icon: Refrigerator },
+  { id: 'shopping', labelKey: 'navShopping', icon: ShoppingBag },
 ];
 
 export function App() {
   const store = useCukkuStore();
+  const language = store.state.preferences.language;
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = language === 'hinglish' ? 'en-IN' : language;
+    }
+  }, [language]);
   const [activeTab, setActiveTab] = useState<TabId>('cook');
   const [mealFilter, setMealFilter] = useState<MealType | 'all'>('all');
   const [dietaryClassFilter, setDietaryClassFilter] = useState<DietaryClass | 'all'>('all');
@@ -119,6 +129,7 @@ export function App() {
     } else if (action.type === 'PICK_MEAL') {
       if (action.mealType) setMealFilter(action.mealType);
       if (action.maxMinutes) setMaxMinutesFilter(action.maxMinutes);
+      if (action.dietaryClass) setDietaryClassFilter(action.dietaryClass);
       setActiveTab('cook');
       if (suggested && suggested[0]) setSelectedMatch(suggested[0]);
     } else if (action.type === 'ANALYZE_NUTRITION') {
@@ -134,6 +145,8 @@ export function App() {
       }));
     } else if (action.type === 'NAVIGATE') {
       setActiveTab(action.tab);
+    } else if (action.type === 'SET_LANGUAGE') {
+      store.updatePreferences({ language: action.language });
     }
   };
 
@@ -149,10 +162,10 @@ export function App() {
               </div>
               <div>
                 <h1 className="text-lg font-black tracking-tight text-stone-900 leading-none">
-                  Cukku
+                  {t(language, 'appName')}
                 </h1>
                 <p className="text-[11px] font-medium text-stone-500">
-                  {store.todaySummary.calories} kcal logged today
+                  {t(language, 'kcalLoggedToday', { cal: store.todaySummary.calories })}
                 </p>
               </div>
             </div>
@@ -172,21 +185,28 @@ export function App() {
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5" />
-                    {item.label}
+                    {t(language, item.labelKey)}
                   </button>
                 );
               })}
             </nav>
 
-            <button
-              type="button"
-              onClick={() => setShowAddModal(true)}
-              className="inline-flex items-center gap-1 rounded-full bg-stone-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-stone-800 active:scale-95 transition-transform"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Add Recipe</span>
-              <span className="sm:hidden">Add</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <LanguageSwitcher
+                compact
+                language={language}
+                onChange={(nextLang) => store.updatePreferences({ language: nextLang })}
+              />
+              <button
+                type="button"
+                onClick={() => setShowAddModal(true)}
+                className="inline-flex items-center gap-1 rounded-full bg-stone-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-stone-800 active:scale-95 transition-transform"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{t(language, 'addRecipe')}</span>
+                <span className="sm:hidden">{t(language, 'addRecipeShort')}</span>
+              </button>
+            </div>
           </div>
         </header>
 
@@ -195,12 +215,13 @@ export function App() {
           <Suspense
             fallback={
               <div className="py-16 text-center text-sm font-medium text-stone-400 animate-pulse-soft">
-                Loading kitchen view...
+                {t(language, 'loadingView')}
               </div>
             }
           >
             {activeTab === 'cook' && (
               <CookTodayView
+                language={language}
                 catalog={store.catalog}
                 pantryIds={store.state.pantryIds}
                 matches={cookMatches}
@@ -229,6 +250,7 @@ export function App() {
 
             {activeTab === 'explore' && (
               <ExploreView
+                language={language}
                 recipes={store.recipes}
                 allMatches={allMatches}
                 favorites={store.state.favorites}
@@ -241,6 +263,7 @@ export function App() {
 
             {activeTab === 'calendar' && (
               <CalendarView
+                language={language}
                 events={store.state.calendarEvents}
                 recipes={store.recipes}
                 allMatches={allMatches}
@@ -254,6 +277,7 @@ export function App() {
 
             {activeTab === 'nutrition' && (
               <NutritionView
+                language={language}
                 recipes={store.recipes}
                 catalogMap={store.catalogMap}
                 preferences={store.state.preferences}
@@ -264,6 +288,7 @@ export function App() {
 
             {activeTab === 'pantry' && (
               <PantryView
+                language={language}
                 catalog={store.catalog}
                 pantryIds={store.state.pantryIds}
                 preferences={store.state.preferences}
@@ -275,6 +300,7 @@ export function App() {
 
             {activeTab === 'shopping' && (
               <ShoppingListView
+                language={language}
                 items={store.state.shoppingList}
                 catalog={store.catalog}
                 onToggleItem={store.toggleShoppingItem}
@@ -303,7 +329,7 @@ export function App() {
                   }`}
                 >
                   <Icon className="h-5 w-5 mb-0.5" />
-                  <span>{item.label}</span>
+                  <span className="truncate max-w-full px-0.5">{t(language, item.labelKey)}</span>
                 </m.button>
               );
             })}
@@ -314,6 +340,7 @@ export function App() {
         <AnimatePresence>
           {selectedMatch && (
             <RecipeDetailSheet
+              language={language}
               match={selectedMatch}
               catalogMap={store.catalogMap}
               pantryIds={store.state.pantryIds}
@@ -344,6 +371,7 @@ export function App() {
         <AnimatePresence>
           {cookSession && (
             <CookModeModal
+              language={language}
               recipe={cookSession.recipe}
               servings={cookSession.servings}
               portionMultiplier={cookSession.portionMultiplier}
@@ -372,6 +400,7 @@ export function App() {
         <AnimatePresence>
           {showAddModal && (
             <AddRecipeModal
+              language={language}
               catalog={store.catalog}
               onClose={() => setShowAddModal(false)}
               onAddRecipe={store.addCustomRecipe}
@@ -383,6 +412,8 @@ export function App() {
         {/* Cukku Voice Mini Agent */}
         {store.state.preferences.voiceEnabled && (
           <VoiceAgentOrb
+            language={language}
+            onLanguageChange={(nextLang) => store.updatePreferences({ language: nextLang })}
             index={store.index}
             recipes={store.recipes}
             catalog={store.catalog}

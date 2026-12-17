@@ -9,20 +9,29 @@ import {
   Plus,
   ShoppingBag,
   Sparkles,
+  Volume2,
   X,
 } from 'lucide-react';
 import {
   analyzeRecipeNutrition,
+  getIngredientName,
+  getLanguageOption,
+  getLocalizedRecipe,
   getRecipeDietaryClass,
+  getUnitLabel,
   scaleAmount,
+  t,
+  type AppLanguage,
   type IngredientCatalogItem,
   type MatchResult,
   type Recipe,
   type UserPreferences,
 } from '@shared/index.ts';
 import { MacroRing, VegMark } from './MotionPrimitives.tsx';
+import { speakWithLanguage } from '../utils/speech.ts';
 
 interface RecipeDetailSheetProps {
+  language: AppLanguage;
   match: MatchResult;
   catalogMap: Map<string, IngredientCatalogItem>;
   pantryIds: string[];
@@ -35,13 +44,14 @@ interface RecipeDetailSheetProps {
 }
 
 const PORTION_OPTIONS = [
-  { label: 'Light (0.75x)', value: 0.75 },
-  { label: 'Standard (1x)', value: 1 },
-  { label: 'Hearty (1.25x)', value: 1.25 },
-  { label: 'Double (1.5x)', value: 1.5 },
+  { key: 'portionLight' as const, value: 0.75 },
+  { key: 'portionStandard' as const, value: 1 },
+  { key: 'portionHearty' as const, value: 1.25 },
+  { key: 'portionDouble' as const, value: 1.5 },
 ];
 
 export function RecipeDetailSheet({
+  language,
   match,
   catalogMap,
   pantryIds,
@@ -53,6 +63,7 @@ export function RecipeDetailSheet({
   onAddMissingToShopping,
 }: RecipeDetailSheetProps) {
   const { recipe, missingIngredients, substitutableMissing } = match;
+  const localized = useMemo(() => getLocalizedRecipe(recipe, language), [recipe, language]);
   const [servings, setServings] = useState(recipe.servings);
   const [portionMultiplier, setPortionMultiplier] = useState(1);
   const [omittedIds, setOmittedIds] = useState<string[]>([]);
@@ -82,6 +93,11 @@ export function RecipeDetailSheet({
     );
   };
 
+  const handleListenRecipe = () => {
+    const stepsSpeech = localized.steps.map((s) => `${s.order}. ${s.instruction}`).join(' ');
+    speakWithLanguage(`${localized.title}. ${localized.description} ${stepsSpeech}`, language);
+  };
+
   return (
     <m.div
       initial={{ opacity: 0 }}
@@ -93,7 +109,7 @@ export function RecipeDetailSheet({
       <m.div
         role="dialog"
         aria-modal="true"
-        aria-label={recipe.title}
+        aria-label={localized.title}
         initial={{ y: 48, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 48, opacity: 0 }}
@@ -105,19 +121,30 @@ export function RecipeDetailSheet({
         <div className="relative h-56 sm:h-64 shrink-0 bg-stone-200">
           <img
             src={recipe.image}
-            alt={recipe.title}
+            alt={localized.title}
             className="h-full w-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-black/30" />
 
           <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <VegMark type={getRecipeDietaryClass(recipe)} showLabel />
+              <VegMark type={getRecipeDietaryClass(recipe)} showLabel language={language} />
               <span className="rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-stone-900 backdrop-blur-sm">
-                {recipe.cuisine} • {recipe.difficulty}
+                {localized.cuisine} • {recipe.difficulty}
               </span>
             </div>
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleListenRecipe}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-xs font-bold text-stone-800 backdrop-blur-sm hover:bg-white"
+                aria-label={t(language, 'listenRecipeVoice', { lang: getLanguageOption(language).nativeName })}
+              >
+                <Volume2 className="h-3.5 w-3.5 text-orange-600" />
+                <span className="hidden sm:inline">
+                  {t(language, 'listenRecipeVoice', { lang: getLanguageOption(language).nativeName })}
+                </span>
+              </button>
               <button
                 type="button"
                 onClick={() => onToggleFavorite(recipe.id)}
@@ -140,27 +167,27 @@ export function RecipeDetailSheet({
           <div className="absolute bottom-4 left-4 right-4 text-white">
             <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-orange-200 mb-1">
               <span className="inline-flex items-center gap-1">
-                <Clock className="h-3.5 w-3.5" /> {recipe.prepMinutes + recipe.cookMinutes} min
+                <Clock className="h-3.5 w-3.5" /> {recipe.prepMinutes + recipe.cookMinutes} {t(language, 'minShort')}
               </span>
               <span>•</span>
-              <span>{match.score}% pantry match</span>
+              <span>{t(language, 'pantryMatchPct', { score: match.score })}</span>
               <span>•</span>
-              <span>{analysis.gramsPerServing}g / serving</span>
+              <span>{t(language, 'gramsPerServing', { g: analysis.gramsPerServing })}</span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-extrabold leading-tight">{recipe.title}</h2>
+            <h2 className="text-xl sm:text-2xl font-extrabold leading-tight">{localized.title}</h2>
           </div>
         </div>
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
-          <p className="text-sm text-stone-600 leading-relaxed">{recipe.description}</p>
+          <p className="text-sm text-stone-600 leading-relaxed">{localized.description}</p>
 
           {/* Servings & Portion Scaler */}
           <div className="rounded-2xl bg-white p-4 border border-stone-200/80 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <span className="text-xs font-semibold uppercase tracking-wider text-stone-400">
-                  Servings
+                  {t(language, 'servingsLabel')}
                 </span>
                 <div className="mt-1 flex items-center gap-2.5">
                   <button
@@ -187,7 +214,7 @@ export function RecipeDetailSheet({
 
               <div>
                 <span className="text-xs font-semibold uppercase tracking-wider text-stone-400">
-                  Portion Size
+                  {t(language, 'portionSizeLabel')}
                 </span>
                 <div className="mt-1 flex flex-wrap gap-1.5">
                   {PORTION_OPTIONS.map((opt) => (
@@ -201,7 +228,7 @@ export function RecipeDetailSheet({
                           : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
                       }`}
                     >
-                      {opt.label}
+                      {t(language, opt.key)}
                     </button>
                   ))}
                 </div>
@@ -213,10 +240,10 @@ export function RecipeDetailSheet({
           <div className="rounded-2xl bg-white p-4 border border-stone-200/80">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-sm font-bold text-stone-900">
-                Nutrition &amp; Calorie Analysis (Per Serving)
+                {t(language, 'nutritionPerServingTitle')}
               </h3>
               <span className="text-xs font-medium text-stone-500">
-                Total batch: {analysis.total.calories} kcal
+                {t(language, 'totalBatchKcal', { cal: analysis.total.calories })}
               </span>
             </div>
 
@@ -230,30 +257,30 @@ export function RecipeDetailSheet({
 
               <div className="flex-1 w-full grid grid-cols-3 gap-2 text-center">
                 <div className="rounded-xl bg-emerald-50 p-2.5">
-                  <div className="text-xs font-medium text-emerald-700">Protein</div>
+                  <div className="text-xs font-medium text-emerald-700">{t(language, 'proteinLabel')}</div>
                   <div className="text-base font-extrabold text-emerald-950">
                     {analysis.perServing.protein}g
                   </div>
                   <div className="text-[10px] text-emerald-700">
-                    {analysis.macroSplitPct.protein}% kcal
+                    {t(language, 'pctKcal', { pct: analysis.macroSplitPct.protein })}
                   </div>
                 </div>
                 <div className="rounded-xl bg-amber-50 p-2.5">
-                  <div className="text-xs font-medium text-amber-700">Carbs</div>
+                  <div className="text-xs font-medium text-amber-700">{t(language, 'carbsLabel')}</div>
                   <div className="text-base font-extrabold text-amber-950">
                     {analysis.perServing.carbs}g
                   </div>
                   <div className="text-[10px] text-amber-700">
-                    {analysis.macroSplitPct.carbs}% kcal
+                    {t(language, 'pctKcal', { pct: analysis.macroSplitPct.carbs })}
                   </div>
                 </div>
                 <div className="rounded-xl bg-rose-50 p-2.5">
-                  <div className="text-xs font-medium text-rose-700">Fat</div>
+                  <div className="text-xs font-medium text-rose-700">{t(language, 'fatLabel')}</div>
                   <div className="text-base font-extrabold text-rose-950">
                     {analysis.perServing.fat}g
                   </div>
                   <div className="text-[10px] text-rose-700">
-                    {analysis.macroSplitPct.fat}% kcal
+                    {t(language, 'pctKcal', { pct: analysis.macroSplitPct.fat })}
                   </div>
                 </div>
               </div>
@@ -262,30 +289,30 @@ export function RecipeDetailSheet({
             {/* Micronutrients & Daily Goal */}
             <div className="mt-4 pt-3 border-t border-stone-100 grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
               <div className="rounded-lg bg-stone-50 px-2.5 py-1.5">
-                <span className="text-stone-500">Fiber:</span>{' '}
+                <span className="text-stone-500">{t(language, 'fiberShort')}</span>{' '}
                 <strong className="text-stone-800">{analysis.perServing.fiber}g</strong>
               </div>
               <div className="rounded-lg bg-stone-50 px-2.5 py-1.5">
-                <span className="text-stone-500">Sugar:</span>{' '}
+                <span className="text-stone-500">{t(language, 'sugarShort')}</span>{' '}
                 <strong className="text-stone-800">{analysis.perServing.sugar}g</strong>
               </div>
               <div className="rounded-lg bg-stone-50 px-2.5 py-1.5">
-                <span className="text-stone-500">Sodium:</span>{' '}
+                <span className="text-stone-500">{t(language, 'sodiumShort')}</span>{' '}
                 <strong className="text-stone-800">{analysis.perServing.sodium}mg</strong>
               </div>
               <div className="rounded-lg bg-stone-50 px-2.5 py-1.5">
-                <span className="text-stone-500">Iron:</span>{' '}
+                <span className="text-stone-500">{t(language, 'ironShort')}</span>{' '}
                 <strong className="text-stone-800">{analysis.perServing.iron}mg</strong>
               </div>
               <div className="rounded-lg bg-stone-50 px-2.5 py-1.5">
-                <span className="text-stone-500">Vit C:</span>{' '}
+                <span className="text-stone-500">{t(language, 'vitCShort')}</span>{' '}
                 <strong className="text-stone-800">{analysis.perServing.vitaminC}mg</strong>
               </div>
             </div>
 
             <div className="mt-3 text-[11px] text-stone-500 flex items-center justify-between">
-              <span>Daily Calorie Target: {analysis.dailyGoalPct.calories}%</span>
-              <span>Daily Protein Target: {analysis.dailyGoalPct.protein}%</span>
+              <span>{t(language, 'dailyCalorieTargetPct', { pct: analysis.dailyGoalPct.calories })}</span>
+              <span>{t(language, 'dailyProteinTargetPct', { pct: analysis.dailyGoalPct.protein })}</span>
             </div>
           </div>
 
@@ -293,11 +320,14 @@ export function RecipeDetailSheet({
           {substitutableMissing.length > 0 && (
             <div className="rounded-2xl bg-orange-50 border border-orange-200 p-3.5 text-xs text-orange-900 space-y-1">
               <div className="font-bold flex items-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-orange-600" /> Smart Substitutions Available
+                <Sparkles className="h-3.5 w-3.5 text-orange-600" /> {t(language, 'smartSubstitutions')}
               </div>
               {substitutableMissing.map((s) => (
                 <div key={s.missing.ingredientId}>
-                  Missing <strong>{s.missing.name}</strong>? Swap with <strong>{s.substituteName}</strong> from your pantry!
+                  {t(language, 'swapSuggestion', {
+                    missing: getIngredientName(s.missing.ingredientId, language, s.missing.name),
+                    sub: getIngredientName(s.substituteId, language, s.substituteName),
+                  })}
                 </div>
               ))}
             </div>
@@ -307,9 +337,9 @@ export function RecipeDetailSheet({
           <div className="rounded-2xl bg-white p-4 border border-stone-200/80">
             <div className="flex items-center justify-between mb-2">
               <h3 className="text-sm font-bold text-stone-900">
-                Ingredients ({recipe.ingredients.length})
+                {t(language, 'ingredientsCount', { count: recipe.ingredients.length })}
               </h3>
-              <span className="text-[11px] text-stone-400">Tap to include/exclude from calories</span>
+              <span className="text-[11px] text-stone-400">{t(language, 'tapToToggleCalories')}</span>
             </div>
             <ul className="divide-y divide-stone-100">
               {recipe.ingredients.map((ing) => {
@@ -341,10 +371,12 @@ export function RecipeDetailSheet({
                         <Check className="h-3 w-3" />
                       </span>
                       <div>
-                        <span className="font-medium text-stone-800">{ing.name}</span>
+                        <span className="font-medium text-stone-800">
+                          {getIngredientName(ing.ingredientId, language, ing.name)}
+                        </span>
                         {ing.optional && (
                           <span className="ml-1.5 text-[10px] font-medium text-stone-400">
-                            (optional)
+                            {t(language, 'optionalLabel')}
                           </span>
                         )}
                       </div>
@@ -352,7 +384,7 @@ export function RecipeDetailSheet({
                     <div className="text-right text-xs">
                       <div className="font-semibold text-stone-700">
                         {scaleAmount(ing.amount, recipe.servings, servings, portionMultiplier)}{' '}
-                        {ing.unit}
+                        {getUnitLabel(ing.unit, language)}
                       </div>
                       {row && !isOmitted && (
                         <div className="text-[10px] text-stone-400">
@@ -368,9 +400,9 @@ export function RecipeDetailSheet({
 
           {/* Steps preview */}
           <div className="rounded-2xl bg-white p-4 border border-stone-200/80">
-            <h3 className="text-sm font-bold text-stone-900 mb-3">Cooking Steps</h3>
+            <h3 className="text-sm font-bold text-stone-900 mb-3">{t(language, 'cookingSteps')}</h3>
             <ol className="space-y-3">
-              {recipe.steps.map((step) => (
+              {localized.steps.map((step) => (
                 <li key={step.order} className="flex gap-3 text-sm text-stone-700">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-orange-100 text-xs font-bold text-orange-700">
                     {step.order}
@@ -381,7 +413,7 @@ export function RecipeDetailSheet({
                       <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600">
                         <Clock className="h-3 w-3" />
                         {step.timerSeconds >= 60
-                          ? `${Math.round(step.timerSeconds / 60)} min`
+                          ? `${Math.round(step.timerSeconds / 60)} ${t(language, 'minShort')}`
                           : `${step.timerSeconds} sec`}
                       </span>
                     )}
@@ -404,7 +436,9 @@ export function RecipeDetailSheet({
               className="flex items-center justify-center gap-1.5 rounded-2xl border border-stone-200 bg-stone-50 px-4 py-3 text-xs sm:text-sm font-bold text-stone-800 hover:bg-stone-100"
             >
               <ShoppingBag className="h-4 w-4 text-orange-600" />
-              {addedToCart ? 'Added!' : `Add ${missingIngredients.length} Missing`}
+              {addedToCart
+                ? t(language, 'addedBtn')
+                : t(language, 'addMissingBtn', { count: missingIngredients.length })}
             </button>
           )}
           <button
@@ -413,7 +447,7 @@ export function RecipeDetailSheet({
             className="flex-1 flex items-center justify-center gap-2 rounded-2xl bg-orange-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-orange-600/25 hover:bg-orange-700 active:scale-[0.99] transition-transform"
           >
             <ChefHat className="h-4 w-4" />
-            Start Cook Mode ({analysis.perServing.calories} kcal/srv)
+            {t(language, 'startCookMode', { cal: analysis.perServing.calories })}
           </button>
         </div>
       </m.div>

@@ -1,17 +1,25 @@
 import { useState, type ChangeEvent } from 'react';
 import { m } from 'motion/react';
 import { ImagePlus, Plus, Trash2, Upload, X } from 'lucide-react';
-import type {
-  DietaryClass,
-  DietaryTag,
-  IngredientCatalogItem,
-  MealType,
-  OccasionTag,
-  Recipe,
-  RecipeIngredient,
+import {
+  getDietaryTagLabel,
+  getIngredientName,
+  getMealLabel,
+  getOccasionLabel,
+  getUnitLabel,
+  t,
+  type AppLanguage,
+  type DietaryClass,
+  type DietaryTag,
+  type IngredientCatalogItem,
+  type MealType,
+  type OccasionTag,
+  type Recipe,
+  type RecipeIngredient,
 } from '@shared/index.ts';
 
 interface AddRecipeModalProps {
+  language: AppLanguage;
   catalog: IngredientCatalogItem[];
   onClose: () => void;
   onAddRecipe: (recipe: Recipe) => void;
@@ -20,12 +28,7 @@ interface AddRecipeModalProps {
 
 const MEAL_OPTIONS: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack', 'dessert'];
 const DIET_OPTIONS: DietaryTag[] = ['vegetarian', 'vegan', 'high-protein', 'gluten-free', 'quick'];
-const OCCASION_OPTIONS: Array<{ id: OccasionTag; label: string }> = [
-  { id: 'birthday', label: '🎂 Birthday' },
-  { id: 'festival', label: '🪔 Festival' },
-  { id: 'dinner-party', label: '🥂 Dinner Party' },
-  { id: 'family-feast', label: '🍽️ Family Feast' },
-];
+const OCCASION_OPTIONS: OccasionTag[] = ['birthday', 'festival', 'dinner-party', 'family-feast'];
 
 /**
  * Compresses user-uploaded food photos client-side into lightweight WebP/JPEG data URLs
@@ -59,6 +62,7 @@ async function compressImageToDataUrl(file: File): Promise<string> {
 }
 
 export function AddRecipeModal({
+  language,
   catalog,
   onClose,
   onAddRecipe,
@@ -178,7 +182,7 @@ export function AddRecipeModal({
                 tab === 'single' ? 'bg-orange-600 text-white' : 'bg-stone-100 text-stone-700'
               }`}
             >
-              Create Recipe
+              {t(language, 'createRecipeTab')}
             </button>
             <button
               type="button"
@@ -187,7 +191,7 @@ export function AddRecipeModal({
                 tab === 'import' ? 'bg-orange-600 text-white' : 'bg-stone-100 text-stone-700'
               }`}
             >
-              Bulk Dataset Import
+              {t(language, 'bulkImportTab')}
             </button>
           </div>
           <button
@@ -211,10 +215,10 @@ export function AddRecipeModal({
               />
               <div className="flex-1">
                 <div className="text-xs font-bold text-stone-800 flex items-center gap-1.5">
-                  <ImagePlus className="h-4 w-4 text-orange-600" /> Upload Food Photo (Auto-WebP)
+                  <ImagePlus className="h-4 w-4 text-orange-600" /> {t(language, 'uploadPhotoTitle')}
                 </div>
                 <p className="text-[11px] text-stone-500 mt-0.5">
-                  Compressed automatically for fast Android scrolling
+                  {t(language, 'uploadPhotoSubtitle')}
                 </p>
               </div>
               <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
@@ -223,14 +227,14 @@ export function AddRecipeModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <input
                 type="text"
-                placeholder="Dish name (e.g. Garlic Butter Paneer)"
+                placeholder={t(language, 'dishNamePlaceholder')}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 className="rounded-xl border border-stone-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
               <input
                 type="text"
-                placeholder="Cuisine (e.g. Indian, Italian)"
+                placeholder={t(language, 'cuisinePlaceholder')}
                 value={cuisine}
                 onChange={(e) => setCuisine(e.target.value)}
                 className="rounded-xl border border-stone-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
@@ -239,7 +243,7 @@ export function AddRecipeModal({
 
             <textarea
               rows={2}
-              placeholder="Short appetizing description..."
+              placeholder={t(language, 'descPlaceholder')}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               className="w-full rounded-xl border border-stone-200 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
@@ -247,7 +251,7 @@ export function AddRecipeModal({
 
             <div className="grid grid-cols-3 gap-2">
               <label className="text-xs font-medium text-stone-600">
-                Prep (min)
+                {t(language, 'prepMinLabel')}
                 <input
                   type="number"
                   min={0}
@@ -257,7 +261,7 @@ export function AddRecipeModal({
                 />
               </label>
               <label className="text-xs font-medium text-stone-600">
-                Cook (min)
+                {t(language, 'cookMinLabel')}
                 <input
                   type="number"
                   min={0}
@@ -267,7 +271,7 @@ export function AddRecipeModal({
                 />
               </label>
               <label className="text-xs font-medium text-stone-600">
-                Servings
+                {t(language, 'servingsLabel')}
                 <input
                   type="number"
                   min={1}
@@ -281,7 +285,7 @@ export function AddRecipeModal({
             {/* Veg / Non-Veg + Special Occasion Selector */}
             <div className="space-y-2">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-stone-600">Type:</span>
+                <span className="text-xs font-bold text-stone-600">{t(language, 'typeLabel')}</span>
                 {(['veg', 'non-veg'] as DietaryClass[]).map((cls) => (
                   <button
                     key={cls}
@@ -295,27 +299,27 @@ export function AddRecipeModal({
                         : 'bg-stone-100 text-stone-600'
                     }`}
                   >
-                    {cls === 'veg' ? '🟢 Pure Veg' : '🔴 Non-Veg'}
+                    {cls === 'veg' ? t(language, 'pureVeg') : t(language, 'nonVeg')}
                   </button>
                 ))}
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {OCCASION_OPTIONS.map((occ) => (
                   <button
-                    key={occ.id}
+                    key={occ}
                     type="button"
                     onClick={() =>
                       setOccasionTags((prev) =>
-                        prev.includes(occ.id) ? prev.filter((x) => x !== occ.id) : [...prev, occ.id],
+                        prev.includes(occ) ? prev.filter((x) => x !== occ) : [...prev, occ],
                       )
                     }
                     className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                      occasionTags.includes(occ.id)
+                      occasionTags.includes(occ)
                         ? 'bg-purple-600 text-white'
                         : 'bg-purple-50 text-purple-800'
                     }`}
                   >
-                    {occ.label}
+                    {getOccasionLabel(language, occ)}
                   </button>
                 ))}
               </div>
@@ -332,13 +336,13 @@ export function AddRecipeModal({
                       prev.includes(mType) ? prev.filter((x) => x !== mType) : [...prev, mType],
                     )
                   }
-                  className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${
+                  className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
                     mealType.includes(mType)
                       ? 'bg-stone-900 text-white'
                       : 'bg-stone-100 text-stone-600'
                   }`}
                 >
-                  {mType}
+                  {getMealLabel(language, mType)}
                 </button>
               ))}
               {DIET_OPTIONS.map((dTag) => (
@@ -356,7 +360,7 @@ export function AddRecipeModal({
                       : 'bg-emerald-50 text-emerald-700'
                   }`}
                 >
-                  {dTag}
+                  {getDietaryTagLabel(language, dTag)}
                 </button>
               ))}
             </div>
@@ -364,7 +368,7 @@ export function AddRecipeModal({
             {/* Add Ingredients */}
             <div className="rounded-2xl bg-stone-50 p-3.5 space-y-2.5">
               <div className="text-xs font-bold text-stone-800">
-                Add Ingredients (Auto-calculates Nutrition &amp; Calories)
+                {t(language, 'addIngredientsAuto')}
               </div>
               <div className="flex gap-2">
                 <select
@@ -374,7 +378,7 @@ export function AddRecipeModal({
                 >
                   {catalog.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name} ({c.defaultUnit})
+                      {getIngredientName(c, language)} ({getUnitLabel(c.defaultUnit, language)})
                     </option>
                   ))}
                 </select>
@@ -402,7 +406,8 @@ export function AddRecipeModal({
                       className="flex items-center justify-between rounded-lg bg-white px-3 py-1.5"
                     >
                       <span>
-                        {ing.name} — {ing.amount} {ing.unit} ({ing.grams}g)
+                        {getIngredientName(ing.ingredientId, language, ing.name)} — {ing.amount}{' '}
+                        {getUnitLabel(ing.unit, language)} ({ing.grams}g)
                       </span>
                       <button
                         type="button"
@@ -419,7 +424,7 @@ export function AddRecipeModal({
 
             <textarea
               rows={3}
-              placeholder="Cooking steps (one step per line)..."
+              placeholder={t(language, 'stepsPlaceholder')}
               value={stepsText}
               onChange={(e) => setStepsText(e.target.value)}
               className="w-full rounded-xl border border-stone-200 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
@@ -428,8 +433,7 @@ export function AddRecipeModal({
         ) : (
           <div className="flex-1 overflow-y-auto p-5 space-y-3">
             <p className="text-xs text-stone-600">
-              Paste a JSON array of recipes (matching Cukku&apos;s Recipe schema) to bulk-load your
-              food dataset locally.
+              {t(language, 'bulkImportHint')}
             </p>
             <textarea
               rows={10}
@@ -450,7 +454,7 @@ export function AddRecipeModal({
               onClick={handleSave}
               className="w-full rounded-2xl bg-orange-600 py-3 text-sm font-bold text-white disabled:opacity-40 hover:bg-orange-700"
             >
-              Save Recipe to Cukku Dataset
+              {t(language, 'saveRecipeBtn')}
             </button>
           ) : (
             <button
@@ -458,7 +462,7 @@ export function AddRecipeModal({
               onClick={handleBulkImport}
               className="w-full flex items-center justify-center gap-2 rounded-2xl bg-orange-600 py-3 text-sm font-bold text-white hover:bg-orange-700"
             >
-              <Upload className="h-4 w-4" /> Import JSON Recipes
+              <Upload className="h-4 w-4" /> {t(language, 'importJsonBtn')}
             </button>
           )}
         </div>

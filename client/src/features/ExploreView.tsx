@@ -1,9 +1,19 @@
 import { useMemo, useState } from 'react';
 import { Plus, Search, Trash2 } from 'lucide-react';
-import { getRecipeDietaryClass, type DietaryClass, type MatchResult, type Recipe } from '@shared/index.ts';
+import {
+  getCuisineLabel,
+  getLocalizedRecipe,
+  getRecipeDietaryClass,
+  t,
+  type AppLanguage,
+  type DietaryClass,
+  type MatchResult,
+  type Recipe,
+} from '@shared/index.ts';
 import { RecipeCard } from '../components/MotionPrimitives.tsx';
 
 interface ExploreViewProps {
+  language: AppLanguage;
   recipes: Recipe[];
   allMatches: MatchResult[];
   favorites: string[];
@@ -14,6 +24,7 @@ interface ExploreViewProps {
 }
 
 export function ExploreView({
+  language,
   recipes,
   allMatches,
   favorites,
@@ -42,22 +53,24 @@ export function ExploreView({
       if (onlySpecials && (recipe.occasionTags?.length ?? 0) === 0) return false;
       if (cuisine !== 'All' && recipe.cuisine !== cuisine) return false;
       if (onlyFavs && !favSet.has(recipe.id)) return false;
-      if (q && !`${recipe.title} ${recipe.cuisine} ${recipe.description}`.toLowerCase().includes(q)) {
-        return false;
+      if (q) {
+        const loc = getLocalizedRecipe(recipe, language);
+        const haystack = `${recipe.title} ${recipe.cuisine} ${recipe.description} ${loc.title} ${loc.cuisine} ${loc.description}`.toLowerCase();
+        if (!haystack.includes(q)) return false;
       }
       return true;
     });
-  }, [allMatches, vegSection, onlySpecials, cuisine, onlyFavs, favSet, query]);
+  }, [allMatches, vegSection, onlySpecials, cuisine, onlyFavs, favSet, query, language]);
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold text-stone-900">
-            Recipe &amp; Food Image Dataset ({recipes.length})
+            {t(language, 'datasetTitle', { count: recipes.length })}
           </h2>
           <p className="text-xs text-stone-500">
-            Browse curated dishes or upload your own recipes &amp; photos
+            {t(language, 'datasetSubtitle')}
           </p>
         </div>
 
@@ -66,7 +79,7 @@ export function ExploreView({
           onClick={onOpenAddModal}
           className="inline-flex items-center gap-1.5 rounded-full bg-orange-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-orange-700"
         >
-          <Plus className="h-4 w-4" /> Add / Import Recipe
+          <Plus className="h-4 w-4" /> {t(language, 'addOrImportRecipe')}
         </button>
       </div>
 
@@ -87,7 +100,11 @@ export function ExploreView({
                 : 'bg-white border border-stone-200 text-stone-700'
             }`}
           >
-            {cls === 'all' ? 'All Sections' : cls === 'veg' ? '🟢 Pure Veg' : '🔴 Non-Veg'}
+            {cls === 'all'
+              ? t(language, 'allSections')
+              : cls === 'veg'
+                ? t(language, 'pureVeg')
+                : t(language, 'nonVeg')}
           </button>
         ))}
         <button
@@ -99,7 +116,7 @@ export function ExploreView({
               : 'bg-purple-50 text-purple-800 border border-purple-200'
           }`}
         >
-          🎉 Special &amp; Celebration Dishes
+          {t(language, 'specialAndCelebration')}
         </button>
       </div>
 
@@ -116,7 +133,7 @@ export function ExploreView({
                   : 'bg-white border border-stone-200 text-stone-700'
               }`}
             >
-              {c}
+              {c === 'All' ? t(language, 'allCuisines') : getCuisineLabel(c, language)}
             </button>
           ))}
           <button
@@ -128,7 +145,7 @@ export function ExploreView({
                 : 'bg-white border border-stone-200 text-stone-700'
             }`}
           >
-            ♥ Favorites ({favorites.length})
+            {t(language, 'favoritesFilter', { count: favorites.length })}
           </button>
         </div>
 
@@ -138,7 +155,7 @@ export function ExploreView({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search recipes..."
+            placeholder={t(language, 'searchRecipesPlaceholder')}
             className="w-full rounded-full bg-white border border-stone-200 pl-8 pr-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-orange-500"
           />
         </div>
@@ -148,6 +165,7 @@ export function ExploreView({
         {filtered.map((match, idx) => (
           <div key={match.recipe.id} className="relative">
             <RecipeCard
+              language={language}
               match={match}
               index={idx}
               isFavorite={favSet.has(match.recipe.id)}

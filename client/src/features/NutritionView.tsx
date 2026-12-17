@@ -2,6 +2,10 @@ import { useMemo, useState } from 'react';
 import { Flame, Minus, Plus, SlidersHorizontal } from 'lucide-react';
 import {
   analyzeRecipeNutrition,
+  getIngredientName,
+  getLocalizedRecipe,
+  t,
+  type AppLanguage,
   type CookLogEntry,
   type IngredientCatalogItem,
   type Recipe,
@@ -10,6 +14,7 @@ import {
 import { MacroRing } from '../components/MotionPrimitives.tsx';
 
 interface NutritionViewProps {
+  language: AppLanguage;
   recipes: Recipe[];
   catalogMap: Map<string, IngredientCatalogItem>;
   preferences: UserPreferences;
@@ -25,6 +30,7 @@ interface NutritionViewProps {
 }
 
 export function NutritionView({
+  language,
   recipes,
   catalogMap,
   preferences,
@@ -57,14 +63,14 @@ export function NutritionView({
       <section className="rounded-3xl bg-white p-5 border border-stone-200/80 shadow-2xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-lg font-extrabold text-stone-900">Today&apos;s Nutrition Tracker</h2>
+            <h2 className="text-lg font-extrabold text-stone-900">{t(language, 'todaysNutrition')}</h2>
             <p className="text-xs text-stone-500">
-              {todaySummary.mealsCount} meal{todaySummary.mealsCount === 1 ? '' : 's'} cooked &amp; logged today
+              {t(language, 'mealsLoggedToday', { count: todaySummary.mealsCount })}
             </p>
           </div>
           <div className="flex items-center gap-2 text-xs">
             <label className="flex items-center gap-1.5 rounded-xl bg-stone-100 px-2.5 py-1.5">
-              <span className="text-stone-500">Goal kcal:</span>
+              <span className="text-stone-500">{t(language, 'goalKcal')}</span>
               <input
                 type="number"
                 step={100}
@@ -89,7 +95,7 @@ export function NutritionView({
           <div className="flex-1 w-full space-y-3">
             <div>
               <div className="flex justify-between text-xs font-semibold mb-1">
-                <span className="text-stone-700">Daily Calories</span>
+                <span className="text-stone-700">{t(language, 'dailyCalories')}</span>
                 <span className="text-stone-900">
                   {todaySummary.calories} / {preferences.dailyCalorieTarget} kcal ({calPct}%)
                 </span>
@@ -104,7 +110,7 @@ export function NutritionView({
 
             <div>
               <div className="flex justify-between text-xs font-semibold mb-1">
-                <span className="text-emerald-700">Daily Protein</span>
+                <span className="text-emerald-700">{t(language, 'dailyProtein')}</span>
                 <span className="text-stone-900">
                   {todaySummary.protein}g / {preferences.dailyProteinTarget}g ({protPct}%)
                 </span>
@@ -119,15 +125,15 @@ export function NutritionView({
 
             <div className="grid grid-cols-3 gap-2 pt-1 text-center text-xs">
               <div className="rounded-xl bg-stone-50 py-1.5">
-                <span className="text-stone-400">Protein</span>{' '}
+                <span className="text-stone-400">{t(language, 'proteinLabel')}</span>{' '}
                 <strong className="text-stone-800">{todaySummary.protein}g</strong>
               </div>
               <div className="rounded-xl bg-stone-50 py-1.5">
-                <span className="text-stone-400">Carbs</span>{' '}
+                <span className="text-stone-400">{t(language, 'carbsLabel')}</span>{' '}
                 <strong className="text-stone-800">{todaySummary.carbs}g</strong>
               </div>
               <div className="rounded-xl bg-stone-50 py-1.5">
-                <span className="text-stone-400">Fat</span>{' '}
+                <span className="text-stone-400">{t(language, 'fatLabel')}</span>{' '}
                 <strong className="text-stone-800">{todaySummary.fat}g</strong>
               </div>
             </div>
@@ -136,17 +142,21 @@ export function NutritionView({
 
         {todaySummary.entries.length > 0 && (
           <div className="pt-3 border-t border-stone-100 space-y-1.5">
-            <div className="text-xs font-bold text-stone-700">Logged Today</div>
-            {todaySummary.entries.map((entry) => (
-              <div key={entry.id} className="flex items-center justify-between text-xs bg-stone-50 rounded-xl px-3 py-2">
-                <span className="font-semibold text-stone-800">
-                  {entry.recipeTitle} ({entry.servingsEaten}x)
-                </span>
-                <span className="text-stone-600">
-                  {entry.caloriesEaten} kcal • {entry.proteinEaten}g P
-                </span>
-              </div>
-            ))}
+            <div className="text-xs font-bold text-stone-700">{t(language, 'loggedToday')}</div>
+            {todaySummary.entries.map((entry) => {
+              const matched = recipes.find((r) => r.id === entry.recipeId);
+              const title = matched ? getLocalizedRecipe(matched, language).title : entry.recipeTitle;
+              return (
+                <div key={entry.id} className="flex items-center justify-between text-xs bg-stone-50 rounded-xl px-3 py-2">
+                  <span className="font-semibold text-stone-800">
+                    {title} ({entry.servingsEaten}x)
+                  </span>
+                  <span className="text-stone-600">
+                    {entry.caloriesEaten} kcal • {entry.proteinEaten}g P
+                  </span>
+                </div>
+              );
+            })}
           </div>
         )}
       </section>
@@ -157,7 +167,7 @@ export function NutritionView({
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="h-4 w-4 text-orange-600" />
             <h2 className="text-base font-extrabold text-stone-900">
-              Nutrient, Calorie &amp; Portion Lab
+              {t(language, 'nutritionLabTitle')}
             </h2>
           </div>
 
@@ -167,15 +177,18 @@ export function NutritionView({
               onChange={(e) => setSelectedId(e.target.value)}
               className="sm:col-span-2 rounded-2xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-sm font-semibold text-stone-900"
             >
-              {recipes.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.title} ({r.cuisine})
-                </option>
-              ))}
+              {recipes.map((r) => {
+                const loc = getLocalizedRecipe(r, language);
+                return (
+                  <option key={r.id} value={r.id}>
+                    {loc.title} ({loc.cuisine})
+                  </option>
+                );
+              })}
             </select>
 
             <div className="flex items-center justify-between rounded-2xl border border-stone-200 bg-stone-50 px-3 py-1.5">
-              <span className="text-xs font-semibold text-stone-500">Servings</span>
+              <span className="text-xs font-semibold text-stone-500">{t(language, 'servingsLabel')}</span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -199,8 +212,10 @@ export function NutritionView({
           {/* Portion Multiplier Slider */}
           <div className="rounded-2xl bg-stone-50 p-3.5">
             <div className="flex justify-between text-xs font-semibold mb-1.5">
-              <span className="text-stone-600">Portion Size Weight ({analysis.gramsPerServing}g / serving)</span>
-              <span className="text-orange-700">{portionScale}x portion</span>
+              <span className="text-stone-600">
+                {t(language, 'portionSizeWeight', { grams: analysis.gramsPerServing })}
+              </span>
+              <span className="text-orange-700">{t(language, 'portionScaleX', { scale: portionScale })}</span>
             </div>
             <input
               type="range"
@@ -217,46 +232,54 @@ export function NutritionView({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <div className="rounded-2xl bg-orange-50 p-3">
               <div className="text-xs text-orange-700 font-medium flex items-center gap-1">
-                <Flame className="h-3.5 w-3.5" /> Calories
+                <Flame className="h-3.5 w-3.5" /> {t(language, 'caloriesLabel')}
               </div>
               <div className="text-xl font-extrabold text-orange-950 mt-0.5">
                 {analysis.perServing.calories} kcal
               </div>
-              <div className="text-[11px] text-orange-700">Batch: {analysis.total.calories} kcal</div>
+              <div className="text-[11px] text-orange-700">
+                {t(language, 'batchCalories', { cal: analysis.total.calories })}
+              </div>
             </div>
             <div className="rounded-2xl bg-emerald-50 p-3">
-              <div className="text-xs text-emerald-700 font-medium">Protein</div>
+              <div className="text-xs text-emerald-700 font-medium">{t(language, 'proteinLabel')}</div>
               <div className="text-xl font-extrabold text-emerald-950 mt-0.5">
                 {analysis.perServing.protein}g
               </div>
-              <div className="text-[11px] text-emerald-700">{analysis.macroSplitPct.protein}% of energy</div>
+              <div className="text-[11px] text-emerald-700">
+                {t(language, 'pctOfEnergy', { pct: analysis.macroSplitPct.protein })}
+              </div>
             </div>
             <div className="rounded-2xl bg-amber-50 p-3">
-              <div className="text-xs text-amber-700 font-medium">Carbs &amp; Fiber</div>
+              <div className="text-xs text-amber-700 font-medium">{t(language, 'carbsAndFiber')}</div>
               <div className="text-xl font-extrabold text-amber-950 mt-0.5">
                 {analysis.perServing.carbs}g
               </div>
-              <div className="text-[11px] text-amber-700">Fiber: {analysis.perServing.fiber}g</div>
+              <div className="text-[11px] text-amber-700">
+                {t(language, 'fiberLabel', { g: analysis.perServing.fiber })}
+              </div>
             </div>
             <div className="rounded-2xl bg-rose-50 p-3">
-              <div className="text-xs text-rose-700 font-medium">Fat &amp; Sodium</div>
+              <div className="text-xs text-rose-700 font-medium">{t(language, 'fatAndSodium')}</div>
               <div className="text-xl font-extrabold text-rose-950 mt-0.5">
                 {analysis.perServing.fat}g
               </div>
-              <div className="text-[11px] text-rose-700">Sodium: {analysis.perServing.sodium}mg</div>
+              <div className="text-[11px] text-rose-700">
+                {t(language, 'sodiumLabel', { mg: analysis.perServing.sodium })}
+              </div>
             </div>
           </div>
 
           {/* Ingredient Calorie Contribution Bars */}
           <div className="space-y-2 pt-2">
             <h3 className="text-xs font-bold uppercase tracking-wider text-stone-400">
-              Calorie Contribution by Ingredient
+              {t(language, 'calorieByIngredient')}
             </h3>
             {analysis.perIngredient.map((row) => (
               <div key={row.ingredientId} className="space-y-1">
                 <div className="flex justify-between text-xs">
                   <span className="font-semibold text-stone-800">
-                    {row.name} ({row.grams}g)
+                    {getIngredientName(row.ingredientId, language, row.name)} ({row.grams}g)
                   </span>
                   <span className="text-stone-600">
                     {Math.round(row.nutrients.calories)} kcal ({row.calorieSharePct}%)

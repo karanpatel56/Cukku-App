@@ -3,6 +3,7 @@ import {
   INGREDIENT_CATALOG,
   SEED_RECIPES,
   IngredientIndex,
+  isSupportedLanguage,
   type CalendarEvent,
   type CookLogEntry,
   type DietaryClass,
@@ -66,6 +67,7 @@ const DEFAULT_STATE: PersistedState = {
   cookLog: [],
   calendarEvents: DEFAULT_EVENTS,
   preferences: {
+    language: 'en',
     dietary: [],
     excludedIngredients: [],
     dailyCalorieTarget: 2000,
@@ -81,6 +83,10 @@ function loadState(): PersistedState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_STATE;
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
+    const mergedPrefs = { ...DEFAULT_STATE.preferences, ...(parsed.preferences ?? {}) };
+    if (!isSupportedLanguage(mergedPrefs.language)) {
+      mergedPrefs.language = 'en';
+    }
     return {
       pantryIds: Array.isArray(parsed.pantryIds) ? parsed.pantryIds : DEFAULT_STATE.pantryIds,
       customRecipes: Array.isArray(parsed.customRecipes) ? parsed.customRecipes : [],
@@ -88,7 +94,7 @@ function loadState(): PersistedState {
       shoppingList: Array.isArray(parsed.shoppingList) ? parsed.shoppingList : [],
       cookLog: Array.isArray(parsed.cookLog) ? parsed.cookLog : [],
       calendarEvents: Array.isArray(parsed.calendarEvents) ? parsed.calendarEvents : DEFAULT_EVENTS,
-      preferences: { ...DEFAULT_STATE.preferences, ...(parsed.preferences ?? {}) },
+      preferences: mergedPrefs,
     };
   } catch {
     return DEFAULT_STATE;

@@ -11,6 +11,7 @@ import type {
   UserPreferences,
 } from '../types/index.ts';
 import { analyzeRecipeNutrition } from '../nutrition/calculator.ts';
+import { getAllIngredientAliases } from '../i18n/catalogTranslations.ts';
 
 const NON_VEG_INGREDIENT_IDS = new Set([
   'chicken_breast',
@@ -60,9 +61,7 @@ export class IngredientIndex {
     this.nutritionCache = new Map();
 
     for (const item of catalog) {
-      this.aliasMap.set(item.id.toLowerCase(), item.id);
-      this.aliasMap.set(item.name.toLowerCase(), item.id);
-      for (const alias of item.aliases) {
+      for (const alias of getAllIngredientAliases(item)) {
         this.aliasMap.set(alias.toLowerCase(), item.id);
       }
       if (item.isStaple) {

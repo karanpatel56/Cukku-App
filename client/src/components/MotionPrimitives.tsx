@@ -1,9 +1,25 @@
 import type { ReactNode } from 'react';
 import { LazyMotion, domAnimation, m, MotionConfig } from 'motion/react';
 import { Clock, Flame, Heart, PartyPopper, Sparkles } from 'lucide-react';
-import { getRecipeDietaryClass, type DietaryClass, type MatchResult } from '@shared/index.ts';
+import {
+  getIngredientName,
+  getLocalizedRecipe,
+  getRecipeDietaryClass,
+  t,
+  type AppLanguage,
+  type DietaryClass,
+  type MatchResult,
+} from '@shared/index.ts';
 
-export function VegMark({ type, showLabel = false }: { type: DietaryClass; showLabel?: boolean }) {
+export function VegMark({
+  type,
+  showLabel = false,
+  language = 'en',
+}: {
+  type: DietaryClass;
+  showLabel?: boolean;
+  language?: AppLanguage;
+}) {
   const isVeg = type === 'veg';
   return (
     <span
@@ -12,7 +28,7 @@ export function VegMark({ type, showLabel = false }: { type: DietaryClass; showL
           ? 'bg-emerald-50 text-emerald-800 border border-emerald-300'
           : 'bg-rose-50 text-rose-800 border border-rose-300'
       }`}
-      title={isVeg ? 'Pure Vegetarian' : 'Non-Veg / Egg'}
+      title={isVeg ? t(language, 'pureVegetarianTitle') : t(language, 'nonVegTitle')}
     >
       <span
         className={`flex h-3 w-3 items-center justify-center rounded-[3px] border ${
@@ -23,7 +39,7 @@ export function VegMark({ type, showLabel = false }: { type: DietaryClass; showL
           className={`h-1.5 w-1.5 rounded-full ${isVeg ? 'bg-emerald-600' : 'bg-rose-600'}`}
         />
       </span>
-      {showLabel && <span>{isVeg ? 'Veg' : 'Non-Veg'}</span>}
+      {showLabel && <span>{isVeg ? t(language, 'vegLabel') : t(language, 'nonVegLabel')}</span>}
     </span>
   );
 }
@@ -138,6 +154,7 @@ interface RecipeCardProps {
   onToggleFavorite: (id: string) => void;
   onSelect: (match: MatchResult) => void;
   index?: number;
+  language?: AppLanguage;
 }
 
 export function RecipeCard({
@@ -146,8 +163,10 @@ export function RecipeCard({
   onToggleFavorite,
   onSelect,
   index = 0,
+  language = 'en',
 }: RecipeCardProps) {
   const { recipe, score, status, missingIngredients, nutritionPerServing, substitutableMissing } = match;
+  const localized = getLocalizedRecipe(recipe, language);
   const totalMins = recipe.prepMinutes + recipe.cookMinutes;
   const dietaryClass = getRecipeDietaryClass(recipe);
   const isSpecial = (recipe.occasionTags?.length ?? 0) > 0;
@@ -171,7 +190,7 @@ export function RecipeCard({
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-stone-100">
         <img
           src={recipe.thumbnail || recipe.image}
-          alt={recipe.title}
+          alt={localized.title}
           loading="lazy"
           decoding="async"
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
@@ -182,12 +201,12 @@ export function RecipeCard({
         <div className="absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5 max-w-[75%]">
           <div className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold backdrop-blur-sm ${badgeStyle}`}>
             {status === 'ready' && <Sparkles className="h-3 w-3" />}
-            <span>{score}% match</span>
+            <span>{t(language, 'matchBadge', { score })}</span>
           </div>
           {isSpecial && (
             <div className="inline-flex items-center gap-1 rounded-full bg-purple-600/90 px-2 py-1 text-[10px] font-bold text-white backdrop-blur-sm">
               <PartyPopper className="h-3 w-3" />
-              <span>Special</span>
+              <span>{t(language, 'specialBadge')}</span>
             </div>
           )}
         </div>
@@ -219,30 +238,36 @@ export function RecipeCard({
       <div className="flex flex-1 flex-col p-3.5">
         <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-stone-500">
           <div className="flex items-center gap-1.5">
-            <VegMark type={dietaryClass} showLabel />
-            <span className="uppercase tracking-wider">{recipe.cuisine}</span>
+            <VegMark type={dietaryClass} showLabel language={language} />
+            <span className="uppercase tracking-wider">{localized.cuisine}</span>
           </div>
-          <span>{nutritionPerServing.protein}g protein</span>
+          <span>{t(language, 'proteinGrams', { g: nutritionPerServing.protein })}</span>
         </div>
         <h3 className="mt-1 text-base font-bold text-stone-900 leading-snug line-clamp-1">
-          {recipe.title}
+          {localized.title}
         </h3>
         <p className="mt-1 text-xs text-stone-600 line-clamp-2 flex-1">
-          {recipe.description}
+          {localized.description}
         </p>
 
         <div className="mt-3 pt-2.5 border-t border-stone-100 flex items-center justify-between text-xs">
           {missingIngredients.length === 0 ? (
-            <span className="font-semibold text-emerald-700">Ready to cook now</span>
+            <span className="font-semibold text-emerald-700">{t(language, 'readyToCookCard')}</span>
           ) : (
             <span className="text-amber-700 font-medium truncate">
-              Need {missingIngredients.length}: {missingIngredients.slice(0, 2).map((m) => m.name.split('(')[0].trim()).join(', ')}
+              {t(language, 'needIngredients', {
+                count: missingIngredients.length,
+                items: missingIngredients
+                  .slice(0, 2)
+                  .map((m) => getIngredientName(m.ingredientId, language, m.name.split('(')[0].trim()))
+                  .join(', '),
+              })}
               {missingIngredients.length > 2 ? '…' : ''}
             </span>
           )}
           {substitutableMissing.length > 0 && (
             <span className="shrink-0 rounded bg-orange-50 px-1.5 py-0.5 text-[10px] font-semibold text-orange-700">
-              Sub ready
+              {t(language, 'subReady')}
             </span>
           )}
         </div>

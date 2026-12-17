@@ -1,8 +1,16 @@
 import { useState } from 'react';
 import { ArrowRight, Check, Plus, ShoppingBag, Trash2 } from 'lucide-react';
-import type { IngredientCatalogItem, ShoppingItem } from '@shared/index.ts';
+import {
+  getIngredientName,
+  getUnitLabel,
+  t,
+  type AppLanguage,
+  type IngredientCatalogItem,
+  type ShoppingItem,
+} from '@shared/index.ts';
 
 interface ShoppingListViewProps {
+  language: AppLanguage;
   items: ShoppingItem[];
   catalog: IngredientCatalogItem[];
   onToggleItem: (id: string) => void;
@@ -12,6 +20,7 @@ interface ShoppingListViewProps {
 }
 
 export function ShoppingListView({
+  language,
   items,
   catalog,
   onToggleItem,
@@ -29,9 +38,11 @@ export function ShoppingListView({
           <div className="flex items-center gap-2">
             <ShoppingBag className="h-5 w-5 text-orange-600" />
             <div>
-              <h2 className="text-base font-extrabold text-stone-900">Shopping List</h2>
+              <h2 className="text-base font-extrabold text-stone-900">
+                {t(language, 'shoppingListTitle')}
+              </h2>
               <p className="text-xs text-stone-500">
-                Missing items from recipes automatically collect here
+                {t(language, 'shoppingListSubtitle')}
               </p>
             </div>
           </div>
@@ -42,7 +53,7 @@ export function ShoppingListView({
               onClick={onMoveCheckedToPantry}
               className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
             >
-              Move {checkedCount} to Pantry <ArrowRight className="h-3.5 w-3.5" />
+              {t(language, 'moveToPantry', { count: checkedCount })} <ArrowRight className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
@@ -56,7 +67,7 @@ export function ShoppingListView({
           >
             {catalog.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name}
+                {getIngredientName(c, language)}
               </option>
             ))}
           </select>
@@ -74,13 +85,13 @@ export function ShoppingListView({
             }}
             className="inline-flex items-center gap-1 rounded-2xl bg-stone-900 px-4 py-2 text-xs font-bold text-white"
           >
-            <Plus className="h-4 w-4" /> Add
+            <Plus className="h-4 w-4" /> {t(language, 'addBtn')}
           </button>
         </div>
 
         {items.length === 0 ? (
           <div className="py-10 text-center text-sm text-stone-500">
-            Your shopping list is empty. Open any near-match recipe and tap &quot;Add Missing&quot;!
+            {t(language, 'shoppingEmpty')}
           </div>
         ) : (
           <ul className="divide-y divide-stone-100">
@@ -102,13 +113,15 @@ export function ShoppingListView({
                   </span>
                   <div className={item.checked ? 'line-through opacity-50' : ''}>
                     <div className="text-sm font-semibold text-stone-800">
-                      {item.name}{' '}
+                      {getIngredientName(item.ingredientId, language, item.name)}{' '}
                       <span className="text-xs font-normal text-stone-500">
-                        ({item.amount} {item.unit})
+                        ({item.amount} {getUnitLabel(item.unit, language)})
                       </span>
                     </div>
                     {item.fromRecipeTitle && (
-                      <div className="text-[11px] text-stone-400">For {item.fromRecipeTitle}</div>
+                      <div className="text-[11px] text-stone-400">
+                        {t(language, 'forRecipe', { title: item.fromRecipeTitle })}
+                      </div>
                     )}
                   </div>
                 </button>

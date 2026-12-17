@@ -11,7 +11,11 @@ import {
   UtensilsCrossed,
 } from 'lucide-react';
 import {
+  getEventTypeLabel,
+  getLocalizedRecipe,
   getRecipeDietaryClass,
+  t,
+  type AppLanguage,
   type CalendarEvent,
   type CalendarEventType,
   type MatchResult,
@@ -20,6 +24,7 @@ import {
 import { RecipeCard, VegMark } from '../components/MotionPrimitives.tsx';
 
 interface CalendarViewProps {
+  language: AppLanguage;
   events: CalendarEvent[];
   recipes: Recipe[];
   allMatches: MatchResult[];
@@ -30,21 +35,28 @@ interface CalendarViewProps {
   onSelectRecipe: (match: MatchResult) => void;
 }
 
-const EVENT_TYPES: Array<{ id: CalendarEventType; label: string; emoji: string }> = [
-  { id: 'birthday', label: 'Family Birthday', emoji: '🎂' },
-  { id: 'dinner-party', label: 'Dinner Party', emoji: '🍽️' },
-  { id: 'festival', label: 'Festival Feast', emoji: '🪔' },
-  { id: 'anniversary', label: 'Anniversary', emoji: '💛' },
-  { id: 'custom', label: 'Special Event', emoji: '✨' },
+const EVENT_TYPES: Array<{ id: CalendarEventType; emoji: string }> = [
+  { id: 'birthday', emoji: '🎂' },
+  { id: 'dinner-party', emoji: '🍽️' },
+  { id: 'festival', emoji: '🪔' },
+  { id: 'anniversary', emoji: '💛' },
+  { id: 'custom', emoji: '✨' },
 ];
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEKDAYS_BY_LANG: Record<AppLanguage, string[]> = {
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+  hinglish: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+  hi: ['रवि', 'सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि'],
+  gu: ['રવિ', 'સોમ', 'મંગળ', 'બુધ', 'ગુરુ', 'શુક્ર', 'શનિ'],
+  mr: ['रवि', 'सोम', 'मंगळ', 'बुध', 'गुरु', 'शुक्र', 'शनि'],
+};
 
 function formatDateKey(year: number, month: number, day: number): string {
   return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
 export function CalendarView({
+  language,
   events,
   recipes,
   allMatches,
@@ -79,10 +91,19 @@ export function CalendarView({
     [allMatches],
   );
 
-  const monthName = new Date(viewYear, viewMonth, 1).toLocaleString('en-US', {
+  const monthLocale =
+    language === 'hi'
+      ? 'hi-IN'
+      : language === 'gu'
+        ? 'gu-IN'
+        : language === 'mr'
+          ? 'mr-IN'
+          : 'en-US';
+  const monthName = new Date(viewYear, viewMonth, 1).toLocaleString(monthLocale, {
     month: 'long',
     year: 'numeric',
   });
+  const weekdays = WEEKDAYS_BY_LANG[language] ?? WEEKDAYS_BY_LANG.en;
 
   const firstDayOffset = new Date(viewYear, viewMonth, 1).getDay();
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
@@ -149,18 +170,18 @@ export function CalendarView({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold">
-              <Cake className="h-3.5 w-3.5" /> Family Calendar &amp; Special Dinners
+              <Cake className="h-3.5 w-3.5" /> {t(language, 'calendarBadge')}
             </div>
             <h2 className="mt-2 text-xl sm:text-2xl font-extrabold">
-              Plan Birthdays, Festivals &amp; Feast Menus
+              {t(language, 'calendarHeading')}
             </h2>
             <p className="mt-1 text-xs sm:text-sm text-orange-100">
-              Mark family birthdays &amp; dinner events, choose Veg or Non-Veg preferences, and attach special celebration dishes.
+              {t(language, 'calendarSubheading')}
             </p>
           </div>
           <div className="rounded-2xl bg-white/15 px-4 py-2.5 text-center backdrop-blur-xs">
             <div className="text-2xl font-black">{events.length}</div>
-            <div className="text-[11px] font-semibold text-orange-100">Saved Events</div>
+            <div className="text-[11px] font-semibold text-orange-100">{t(language, 'savedEvents')}</div>
           </div>
         </div>
       </section>
@@ -194,7 +215,7 @@ export function CalendarView({
           </div>
 
           <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-stone-400">
-            {WEEKDAYS.map((d) => (
+            {weekdays.map((d) => (
               <div key={d} className="py-1">
                 {d}
               </div>
@@ -251,11 +272,11 @@ export function CalendarView({
           {/* Selected Day Events */}
           <div className="pt-3 border-t border-stone-100 space-y-2.5">
             <h4 className="text-xs font-bold uppercase tracking-wider text-stone-400">
-              Events on {selectedDate}
+              {t(language, 'eventsOnDate', { date: selectedDate })}
             </h4>
             {selectedDayEvents.length === 0 ? (
               <p className="text-xs text-stone-500">
-                No celebrations scheduled on this date yet. Add a family birthday or dinner on the right!
+                {t(language, 'noEventsOnDate')}
               </p>
             ) : (
               selectedDayEvents.map((ev) => (
@@ -268,7 +289,11 @@ export function CalendarView({
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-extrabold text-stone-900">{ev.title}</span>
                         <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold uppercase text-purple-700 border border-purple-200">
-                          {ev.dietaryPreference === 'both' ? 'Veg & Non-Veg' : ev.dietaryPreference}
+                          {ev.dietaryPreference === 'both'
+                            ? t(language, 'vegAndNonVeg')
+                            : ev.dietaryPreference === 'veg'
+                              ? t(language, 'vegLabel')
+                              : t(language, 'nonVegLabel')}
                         </span>
                       </div>
                       {ev.notes && <p className="text-xs text-stone-600 mt-0.5">{ev.notes}</p>}
@@ -288,6 +313,7 @@ export function CalendarView({
                       {ev.specialRecipeIds.map((rid) => {
                         const match = matchMap.get(rid);
                         if (!match) return null;
+                        const loc = getLocalizedRecipe(match.recipe, language);
                         return (
                           <button
                             key={rid}
@@ -295,8 +321,8 @@ export function CalendarView({
                             onClick={() => onSelectRecipe(match)}
                             className="inline-flex items-center gap-1.5 rounded-full bg-white border border-purple-200 px-3 py-1 text-xs font-semibold text-stone-800 hover:border-orange-400"
                           >
-                            <VegMark type={getRecipeDietaryClass(match.recipe)} />
-                            <span>{match.recipe.title}</span>
+                            <VegMark type={getRecipeDietaryClass(match.recipe)} language={language} />
+                            <span>{loc.title}</span>
                           </button>
                         );
                       })}
@@ -314,7 +340,7 @@ export function CalendarView({
             <div className="flex items-center gap-2">
               <PartyPopper className="h-4 w-4 text-orange-600" />
               <h3 className="text-base font-extrabold text-stone-900">
-                Add Celebration for {selectedDate}
+                {t(language, 'addCelebrationFor', { date: selectedDate })}
               </h3>
             </div>
 
@@ -323,41 +349,45 @@ export function CalendarView({
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Mom's Birthday, Anniversary Dinner"
+              placeholder={t(language, 'eventTitlePlaceholder')}
               className="w-full rounded-2xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
             />
 
             <div className="flex flex-wrap gap-1.5">
-              {EVENT_TYPES.map((t) => (
+              {EVENT_TYPES.map((evt) => (
                 <button
-                  key={t.id}
+                  key={evt.id}
                   type="button"
-                  onClick={() => setEventType(t.id)}
+                  onClick={() => setEventType(evt.id)}
                   className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                    eventType === t.id
+                    eventType === evt.id
                       ? 'bg-stone-900 text-white'
                       : 'bg-stone-100 text-stone-700'
                   }`}
                 >
-                  {t.emoji} {t.label}
+                  {evt.emoji} {getEventTypeLabel(language, evt.id)}
                 </button>
               ))}
             </div>
 
-            <div className="flex items-center gap-1.5 text-xs">
-              <span className="font-bold text-stone-600">Menu Style:</span>
+            <div className="flex items-center gap-1.5 text-xs flex-wrap">
+              <span className="font-bold text-stone-600">{t(language, 'menuStyle')}</span>
               {(['veg', 'non-veg', 'both'] as const).map((pref) => (
                 <button
                   key={pref}
                   type="button"
                   onClick={() => setDietaryPreference(pref)}
-                  className={`rounded-full px-3 py-1 font-bold capitalize ${
+                  className={`rounded-full px-3 py-1 font-bold ${
                     dietaryPreference === pref
                       ? 'bg-orange-600 text-white'
                       : 'bg-stone-100 text-stone-700'
                   }`}
                 >
-                  {pref === 'both' ? 'Veg + Non-Veg' : pref}
+                  {pref === 'both'
+                    ? t(language, 'vegPlusNonVeg')
+                    : pref === 'veg'
+                      ? t(language, 'vegLabel')
+                      : t(language, 'nonVegLabel')}
                 </button>
               ))}
             </div>
@@ -369,16 +399,17 @@ export function CalendarView({
                 onChange={(e) => setRepeatYearly(e.target.checked)}
                 className="h-4 w-4 accent-orange-600"
               />
-              Repeat every year (great for family birthdays!)
+              {t(language, 'repeatYearly')}
             </label>
 
             <div>
               <div className="text-xs font-bold text-stone-700 mb-1.5">
-                Pick Special Dishes for This Event ({selectedSpecialIds.length})
+                {t(language, 'pickSpecialDishes', { count: selectedSpecialIds.length })}
               </div>
               <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
                 {recipes.map((r) => {
                   const chosen = selectedSpecialIds.includes(r.id);
+                  const loc = getLocalizedRecipe(r, language);
                   return (
                     <button
                       key={r.id}
@@ -390,7 +421,7 @@ export function CalendarView({
                           : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
                       }`}
                     >
-                      <span>{r.title}</span>
+                      <span>{loc.title}</span>
                     </button>
                   );
                 })}
@@ -401,7 +432,7 @@ export function CalendarView({
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Optional note (e.g. 6 guests, bake eggless cake)"
+              placeholder={t(language, 'optionalNotePlaceholder')}
               className="w-full rounded-2xl border border-stone-200 bg-stone-50 px-3.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-orange-500"
             />
 
@@ -409,7 +440,7 @@ export function CalendarView({
               type="submit"
               className="w-full flex items-center justify-center gap-1.5 rounded-2xl bg-orange-600 py-3 text-sm font-bold text-white hover:bg-orange-700"
             >
-              <Plus className="h-4 w-4" /> Save Event to Calendar
+              <Plus className="h-4 w-4" /> {t(language, 'saveEventBtn')}
             </button>
           </form>
         </section>
@@ -421,10 +452,10 @@ export function CalendarView({
           <div>
             <h3 className="text-lg font-extrabold text-stone-900 flex items-center gap-2">
               <UtensilsCrossed className="h-5 w-5 text-purple-600" />
-              Special Event &amp; Celebration Dishes ({celebrationMatches.length})
+              {t(language, 'specialDishesHeading', { count: celebrationMatches.length })}
             </h3>
             <p className="text-xs text-stone-500">
-              Curated birthday, festive, and family dinner specials split by Veg &amp; Non-Veg
+              {t(language, 'specialDishesSubtitle')}
             </p>
           </div>
 
@@ -434,7 +465,7 @@ export function CalendarView({
                 key={tab}
                 type="button"
                 onClick={() => setSpecialVegTab(tab)}
-                className={`rounded-full px-3 py-1 text-xs font-bold capitalize ${
+                className={`rounded-full px-3 py-1 text-xs font-bold ${
                   specialVegTab === tab
                     ? tab === 'veg'
                       ? 'bg-emerald-600 text-white'
@@ -444,7 +475,11 @@ export function CalendarView({
                     : 'text-stone-600'
                 }`}
               >
-                {tab === 'all' ? 'All Specials' : tab === 'veg' ? '🟢 Veg Specials' : '🔴 Non-Veg Specials'}
+                {tab === 'all'
+                  ? t(language, 'allSpecials')
+                  : tab === 'veg'
+                    ? t(language, 'vegSpecials')
+                    : t(language, 'nonVegSpecials')}
               </button>
             ))}
           </div>
@@ -454,6 +489,7 @@ export function CalendarView({
           {celebrationMatches.map((match, idx) => (
             <RecipeCard
               key={match.recipe.id}
+              language={language}
               match={match}
               index={idx}
               isFavorite={favSet.has(match.recipe.id)}
@@ -466,7 +502,7 @@ export function CalendarView({
         {events.length > 0 && (
           <div className="rounded-2xl bg-white p-4 border border-stone-200/80 space-y-2">
             <div className="text-xs font-bold uppercase tracking-wider text-stone-400 flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-orange-600" /> All Scheduled Family Events
+              <Sparkles className="h-3.5 w-3.5 text-orange-600" /> {t(language, 'allScheduledEvents')}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {events.map((ev) => (
@@ -479,11 +515,15 @@ export function CalendarView({
                   <div>
                     <div className="font-bold text-stone-900">{ev.title}</div>
                     <div className="text-stone-500">
-                      {ev.date} • {ev.specialRecipeIds.length} special dishes
+                      {ev.date} • {t(language, 'specialDishesCount', { count: ev.specialRecipeIds.length })}
                     </div>
                   </div>
                   <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold uppercase text-stone-700 border border-stone-200">
-                    {ev.dietaryPreference}
+                    {ev.dietaryPreference === 'both'
+                      ? t(language, 'vegAndNonVeg')
+                      : ev.dietaryPreference === 'veg'
+                        ? t(language, 'vegLabel')
+                        : t(language, 'nonVegLabel')}
                   </span>
                 </button>
               ))}

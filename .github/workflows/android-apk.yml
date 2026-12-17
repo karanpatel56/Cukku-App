@@ -9,7 +9,14 @@ jobs:
   build-apk:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository (SHA-256 compatible)
+        shell: bash
+        run: |
+          git clone --no-checkout "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" _repo
+          shopt -s dotglob
+          mv _repo/* .
+          rmdir _repo
+          git checkout "${{ github.sha }}"
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -24,6 +31,9 @@ jobs:
       - name: Sync Capacitor Android & build debug APK
         working-directory: client
         run: |
+          if [ -d "$ANDROID_HOME/cmdline-tools/latest/bin" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          fi
           npx cap sync android
           cd android
           chmod +x gradlew
